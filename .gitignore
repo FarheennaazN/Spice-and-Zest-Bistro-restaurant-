@@ -1,0 +1,8 @@
+backend/*.o
+backend/third_party/*.o
+backend/restaurant_server
+backend/restaurant_server.exe
+database/*.db
+database/*.db-*
+uploads/food/*
+.env

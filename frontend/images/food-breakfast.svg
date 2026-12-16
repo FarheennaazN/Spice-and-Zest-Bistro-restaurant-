@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <rect width="320" height="220" fill="#fff7ed"/>
+  <circle cx="160" cy="115" r="78" fill="#ffffff" stroke="#fdba74" stroke-width="5"/>
+  <path d="M90 125 L230 125 L210 82 L110 82 Z" fill="#f59e0b"/>
+  <ellipse cx="160" cy="126" rx="70" ry="12" fill="#d97706"/>
+  <circle cx="115" cy="148" r="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <circle cx="205" cy="148" r="14" fill="#dc2626" opacity="0.85"/>
+  <circle cx="160" cy="152" r="15" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="160" y="34" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#9a3412">SOUTH INDIAN BREAKFAST</text>
+</svg>

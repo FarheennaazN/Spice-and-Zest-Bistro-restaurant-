@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Restaurant Admin Dashboard — Spice &amp; Zest Bistro</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-glass sticky-top no-print">
+    <div class="container-fluid px-lg-4">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="/admin.html">
+        <img data-rest-logo src="/images/logo.svg" alt="Logo" width="38" height="38" class="rounded-3">
+        <div>
+          <span class="navbar-brand-text fs-5" data-rest-name>Spice &amp; Zest Bistro</span>
+          <span class="badge bg-dark ms-1">Admin</span>
+        </div>
+      </a>
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <a href="/index.html" target="_blank" class="btn btn-outline-secondary btn-sm rounded-pill">
+          <i class="bi bi-box-arrow-up-right me-1"></i>View Customer Site
+        </a>
+        <div id="navAuthSlot" class="d-flex align-items-center gap-2"></div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-lg-4 py-4">
+    <!-- Auth Guard -->
+    <div id="adminAuthGuard" class="d-none">
+      <div class="row justify-content-center py-5">
+        <div class="col-md-5">
+          <div class="card border rounded-4 p-4 text-center shadow-sm">
+            <i class="bi bi-shield-lock display-4 text-brand mb-2"></i>
+            <h4 class="fw-bold">Restaurant Admin Access Required</h4>
+            <p class="text-muted small">Please sign in with your Restaurant Owner account to manage menu items, orders, inventory, and payments.</p>
+            <div class="d-flex justify-content-center gap-2">
+              <a href="/login.html?role=admin" class="btn btn-brand rounded-pill px-4">Admin Login</a>
+              <a href="/register.html" class="btn btn-outline-dark rounded-pill px-4">Register Owner</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Admin Dashboard -->
+    <div id="adminDashboardMain" class="d-none">
+      <!-- KPI Row -->
+      <div class="row g-3 mb-4 no-print">
+        <div class="col-6 col-xl-3">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-semibold">Total Sales</span>
+              <span class="kpi-icon bg-success-subtle text-success"><i class="bi bi-currency-rupee"></i></span>
+            </div>
+            <h3 id="kpiTotalSales" class="fw-bold mb-0">₹0</h3>
+            <small id="kpiTodaySales" class="text-muted">Today: ₹0</small>
+          </div>
+        </div>
+        <div class="col-6 col-xl-3">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-semibold">Today's Orders</span>
+              <span class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-receipt"></i></span>
+            </div>
+            <h3 id="kpiTodayOrders" class="fw-bold mb-0">0</h3>
+            <small class="text-muted">Live incoming synced</small>
+          </div>
+        </div>
+        <div class="col-6 col-xl-3">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-semibold">Active Orders</span>
+              <span class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-fire"></i></span>
+            </div>
+            <h3 id="kpiActiveOrders" class="fw-bold mb-0">0</h3>
+            <small id="kpiPendingPay" class="text-muted">0 unpaid</small>
+          </div>
+        </div>
+        <div class="col-6 col-xl-3">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-semibold">Menu Items</span>
+              <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-box-seam"></i></span>
+            </div>
+            <h3 id="kpiProductsCount" class="fw-bold mb-0">0</h3>
+            <small id="kpiLowStock" class="text-danger fw-semibold">0 low stock</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pending Orders Notification Banner -->
+      <div id="pendingOrdersAlert" class="alert alert-warning border-warning d-none align-items-center justify-content-between flex-wrap gap-2 rounded-4 mb-4 shadow-sm no-print" role="alert">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-bell-fill fs-5 text-danger"></i>
+          <div>
+            <strong id="pendingOrdersAlertText">New order(s) waiting for confirmation!</strong>
+            <div class="small text-muted">Review and accept incoming customer orders below.</div>
+          </div>
+        </div>
+        <button id="btnEnableDesktopAlerts" type="button" class="btn btn-sm btn-outline-dark rounded-pill">
+          <i class="bi bi-volume-up me-1"></i>Enable Browser Alerts
+        </button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <ul class="nav nav-pills gap-2 mb-4 no-print" id="adminTabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active rounded-pill" data-bs-toggle="pill" data-bs-target="#tabOrders" type="button"><i class="bi bi-bell me-1"></i>Live Orders <span id="liveOrdersBadge" class="badge bg-danger rounded-pill ms-1 d-none">0</span></button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabProducts" type="button"><i class="bi bi-egg-fried me-1"></i>Food Items</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabInventory" type="button"><i class="bi bi-boxes me-1"></i>Inventory</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabCategories" type="button"><i class="bi bi-tags me-1"></i>Categories</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabTableQr" type="button"><i class="bi bi-qr-code me-1"></i>Table QR Codes</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabReports" type="button"><i class="bi bi-graph-up me-1"></i>Sales Reports</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tabSettings" type="button"><i class="bi bi-gear me-1"></i>Restaurant Profile</button></li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- LIVE ORDERS TAB -->
+        <div class="tab-pane fade show active" id="tabOrders">
+          <div class="card border rounded-4 p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h5 class="fw-bold mb-0">Order Management <span class="badge bg-success-subtle text-success ms-2">Live Auto-Refresh</span></h5>
+                <small class="text-muted">New customer orders appear automatically without page refresh.</small>
+              </div>
+              <select id="orderStatusFilter" class="form-select form-select-sm" style="width:180px;">
+                <option value="">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Preparing">Preparing</option>
+                <option value="Ready">Ready</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+            <div class="table-responsive">
+              <table class="table align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Items &amp; Qty</th>
+                    <th>Total</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th>Time</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adminOrdersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRODUCTS TAB -->
+        <div class="tab-pane fade" id="tabProducts">
+          <div class="row g-4">
+            <div class="col-lg-4">
+              <div class="card border rounded-4 p-4">
+                <h5 class="fw-bold mb-3">Add New Food / Juice Item</h5>
+                <form id="addProductForm">
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Item Name *</label>
+                    <input type="text" id="prodName" class="form-control" required placeholder="e.g. Fresh Mango Juice">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Category *</label>
+                    <select id="prodCategory" class="form-select" required></select>
+                  </div>
+                  <div class="row g-2 mb-2">
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold">Price (₹) *</label>
+                      <input type="number" step="0.01" min="0" id="prodPrice" class="form-control" required placeholder="149">
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label small fw-semibold">Stock Qty *</label>
+                      <input type="number" min="0" id="prodStock" class="form-control" value="25" required>
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Description</label>
+                    <textarea id="prodDesc" class="form-control" rows="2" placeholder="Describe ingredients & taste"></textarea>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Upload Food Image from Device</label>
+                    <input type="file" id="prodImageFile" class="form-control form-control-sm" accept="image/*">
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">Image URL (auto-filled after upload)</label>
+                    <input type="text" id="prodImageUrl" class="form-control form-control-sm" placeholder="/images/food-juice.svg">
+                  </div>
+                  <div class="d-flex gap-3 mb-3">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="prodVeg" checked>
+                      <label class="form-check-label small fw-semibold" for="prodVeg">Veg Item</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="prodFeatured">
+                      <label class="form-check-label small fw-semibold" for="prodFeatured">Featured</label>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-brand w-100 rounded-pill">
+                    <i class="bi bi-plus-circle me-1"></i>Add Food Item
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <div class="col-lg-8">
+              <div class="card border rounded-4 p-4">
+                <h5 class="fw-bold mb-3">All Menu Products</h5>
+                <div class="table-responsive">
+                  <table class="table align-middle">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Image</th>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adminProductsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INVENTORY TAB -->
+        <div class="tab-pane fade" id="tabInventory">
+          <div class="card border rounded-4 p-4">
+            <h5 class="fw-bold mb-3">Stock &amp; Inventory Control</h5>
+            <div class="table-responsive">
+              <table class="table align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Food Item</th>
+                    <th>Category</th>
+                    <th>Available Stock</th>
+                    <th>Health</th>
+                    <th>Save</th>
+                  </tr>
+                </thead>
+                <tbody id="adminInventoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORIES TAB -->
+        <div class="tab-pane fade" id="tabCategories">
+          <div class="card border rounded-4 p-4 mb-4">
+            <h5 class="fw-bold mb-3">Create Custom Food Category</h5>
+            <form id="addCategoryForm" class="row g-2 align-items-end">
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Category Name *</label>
+                <input type="text" id="newCatName" class="form-control" required placeholder="e.g. Momos & Rolls">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Bootstrap Icon Class (optional)</label>
+                <input type="text" id="newCatIcon" class="form-control" placeholder="bi-stars" value="bi-tag">
+              </div>
+              <div class="col-md-3">
+                <button type="submit" class="btn btn-brand w-100 rounded-pill">Add Category</button>
+              </div>
+            </form>
+          </div>
+          <div id="adminCategoryList" class="row g-3"></div>
+        </div>
+
+        <!-- SALES REPORTS TAB -->
+        <div class="tab-pane fade" id="tabReports">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Sales &amp; Revenue Analytics</h5>
+            <button id="btnExportCsv" class="btn btn-dark rounded-pill px-4">
+              <i class="bi bi-download me-1"></i>Download Sales Report (CSV)
+            </button>
+          </div>
+          <div class="row g-4">
+            <div class="col-lg-7">
+              <div class="card border rounded-4 p-4">
+                <h6 class="fw-bold mb-3">Daily Sales Summary</h6>
+                <table class="table table-sm">
+                  <thead><tr><th>Date</th><th>Orders</th><th>Gross Revenue</th><th>Paid Revenue</th></tr></thead>
+                  <tbody id="reportDailySales"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-lg-5">
+              <div class="card border rounded-4 p-4">
+                <h6 class="fw-bold mb-3">Top Selling Dishes</h6>
+                <ul id="reportTopItems" class="list-group list-group-flush"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESTAURANT SETTINGS TAB -->
+        <div class="tab-pane fade" id="tabSettings">
+          <div class="card border rounded-4 p-4">
+            <h5 class="fw-bold mb-3">Restaurant Profile, Branding &amp; Payment Config</h5>
+            <form id="restaurantSettingsForm">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Restaurant Name</label>
+                  <input type="text" id="restName" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Tagline</label>
+                  <input type="text" id="restTagline" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Phone</label>
+                  <input type="text" id="restPhone" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Contact Email</label>
+                  <input type="email" id="restEmail" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">UPI ID (for QR payments)</label>
+                  <input type="text" id="restUpi" class="form-control" placeholder="merchant@okaxis">
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label small fw-semibold">Address</label>
+                  <input type="text" id="restAddress" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Opening Hours</label>
+                  <input type="text" id="restHours" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Upload Restaurant Logo</label>
+                  <input type="file" id="restLogoFile" class="form-control form-control-sm" accept="image/*">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Logo URL</label>
+                  <input type="text" id="restLogoUrl" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">GST %</label>
+                  <input type="number" step="0.1" id="restTax" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">Delivery Fee (₹)</label>
+                  <input type="number" step="1" id="restDelivery" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Special Offer Banner Text</label>
+                  <input type="text" id="restOfferTitle" class="form-control">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">Promo Code</label>
+                  <input type="text" id="restOfferCode" class="form-control">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                  <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="restIsOpen" checked>
+                    <label class="form-check-label fw-bold" for="restIsOpen">Restaurant is Open</label>
+                  </div>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-brand rounded-pill px-5 mt-4">Save Restaurant Settings</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TABLE QR CODES TAB -->
+        <div class="tab-pane fade" id="tabTableQr">
+          <div class="card border rounded-4 p-4 mb-4 no-print">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+              <div>
+                <h5 class="fw-bold mb-1">Table QR Code Scanner Generator</h5>
+                <p class="text-muted small mb-0">Place these QR codes on restaurant tables. When a customer scans Table 1's QR on Wi-Fi, their phone opens the menu pre-linked to <strong>Table 1</strong> and orders arrive live on this dashboard.</p>
+              </div>
+              <button id="btnPrintTableQr" type="button" class="btn btn-dark rounded-pill px-4">
+                <i class="bi bi-printer me-1"></i>Print QR Cards
+              </button>
+            </div>
+            <form id="tableQrForm" class="row g-3 align-items-end">
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Wi-Fi / Server Base URL</label>
+                <input type="url" id="qrBaseUrl" class="form-control" placeholder="http://10.32.230.194:8080" required>
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold">From Table #</label>
+                <input type="number" min="1" max="200" id="qrStartTable" class="form-control" value="1" required>
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold">To Table #</label>
+                <input type="number" min="1" max="200" id="qrEndTable" class="form-control" value="6" required>
+              </div>
+              <div class="col-md-3">
+                <button type="submit" class="btn btn-brand w-100 rounded-pill">Generate QR Codes</button>
+              </div>
+            </form>
+          </div>
+          <div id="tableQrGrid" class="row g-3"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Edit Product Modal -->
+  <div class="modal fade" id="editProductModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content rounded-4">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Edit Food Product</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="editProductForm">
+          <div class="modal-body">
+            <input type="hidden" id="editProdId">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Name</label>
+              <input type="text" id="editProdName" class="form-control" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Category</label>
+              <select id="editProdCategory" class="form-select" required></select>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Price (₹)</label>
+                <input type="number" step="0.01" id="editProdPrice" class="form-control" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Stock Qty</label>
+                <input type="number" id="editProdStock" class="form-control" required>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Description</label>
+              <textarea id="editProdDesc" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Upload New Image</label>
+              <input type="file" id="editProdImageFile" class="form-control form-control-sm" accept="image/*">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Image URL</label>
+              <input type="text" id="editProdImageUrl" class="form-control form-control-sm">
+            </div>
+            <div class="d-flex gap-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="editProdVeg">
+                <label class="form-check-label small" for="editProdVeg">Veg</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="editProdFeatured">
+                <label class="form-check-label small" for="editProdFeatured">Featured</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="editProdAvail">
+                <label class="form-check-label small" for="editProdAvail">Available</label>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-brand rounded-pill px-4">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => AdminApp.init());</script>
+</body>
+</html>

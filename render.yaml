@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: spice-zest-restaurant-c
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: restaurant-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DB_PATH
+        value: /app/data/restaurant.db
+      - key: FRONTEND_DIR
+        value: /app/frontend
+      - key: UPLOADS_DIR
+        value: /app/data/uploads
+      - key: GATEWAY_SECRET
+        generateValue: true

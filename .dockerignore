@@ -1,0 +1,8 @@
+*.o
+*.exe
+*.db
+*.db-shm
+*.db-wal
+database/*.db
+uploads/food/*
+!uploads/food/.gitkeep

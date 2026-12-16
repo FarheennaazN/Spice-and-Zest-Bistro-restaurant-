@@ -1,0 +1,15 @@
+# C Full-Stack Restaurant Ordering & Management System Dependencies
+#
+# 1. C Compiler & Build Tools:
+#    - Windows: MinGW GCC (gcc >= 6.3, mingw32-make) with WinSock2 (ws2_32) and AdvAPI32 (advapi32)
+#    - Linux / Docker: GCC (gcc, libc6-dev, make, libpthread, libdl, libm)
+#
+# 2. Vendored C Libraries (included in backend/third_party/):
+#    - Mongoose 7.14 (HTTP + WebSocket + Multipart Upload server)
+#    - SQLite 3.47.2 Amalgamation (SQLite C API)
+#    - cJSON 1.7.18 (JSON parsing & serialization)
+#    - qrcodegen (Nayuki MIT ISO-18004 QR Code generator for UPI QR codes)
+#
+# 3. Frontend Libraries (loaded via CDN in HTML):
+#    - Bootstrap 5.3.3
+#    - Bootstrap Icons 1.11.3
