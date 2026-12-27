@@ -21,6 +21,15 @@ typedef struct {
     char gateway_secret[128];
     char razorpay_key_id[128];
     char razorpay_key_secret[128];
+    char resend_api_key[256];
+    char brevo_api_key[256];
+    char sendgrid_api_key[256];
+    char smtp_url[256];
+    char smtp_user[128];
+    char smtp_pass[256];
+    char email_from[256];
+    char public_base_url[256];
+    int tz_offset_min;
 } app_config_t;
 
 extern app_config_t g_config;
@@ -101,5 +110,16 @@ void handle_update_restaurant(struct mg_connection *c, struct mg_http_message *h
 void handle_admin_stats(struct mg_connection *c, struct mg_http_message *hm);
 void handle_admin_sales_report(struct mg_connection *c, struct mg_http_message *hm);
 void handle_admin_network(struct mg_connection *c, struct mg_http_message *hm);
+
+/* donations.c */
+void handle_admin_get_ngos(struct mg_connection *c, struct mg_http_message *hm);
+void handle_admin_create_ngo(struct mg_connection *c, struct mg_http_message *hm);
+void handle_admin_update_ngo(struct mg_connection *c, struct mg_http_message *hm, long long id);
+void handle_admin_delete_ngo(struct mg_connection *c, struct mg_http_message *hm, long long id);
+void handle_admin_get_donations(struct mg_connection *c, struct mg_http_message *hm);
+void handle_admin_create_donation(struct mg_connection *c, struct mg_http_message *hm);
+void handle_admin_update_donation_status(struct mg_connection *c, struct mg_http_message *hm, long long id);
+void handle_donation_claim_get(struct mg_connection *c, struct mg_http_message *hm);
+void handle_donation_claim_post(struct mg_connection *c, struct mg_http_message *hm);
 
 #endif /* SERVER_H */

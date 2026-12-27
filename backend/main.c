@@ -63,6 +63,26 @@ static void init_config(void) {
     const char *rzp_sec = getenv("RAZORPAY_KEY_SECRET");
     if (rzp_id) safe_strcpy(g_config.razorpay_key_id, rzp_id, sizeof(g_config.razorpay_key_id));
     if (rzp_sec) safe_strcpy(g_config.razorpay_key_secret, rzp_sec, sizeof(g_config.razorpay_key_secret));
+
+    const char *v = NULL;
+    if ((v = getenv("RESEND_API_KEY")) && *v) safe_strcpy(g_config.resend_api_key, v, sizeof(g_config.resend_api_key));
+    if ((v = getenv("BREVO_API_KEY")) && *v) safe_strcpy(g_config.brevo_api_key, v, sizeof(g_config.brevo_api_key));
+    if ((v = getenv("SENDGRID_API_KEY")) && *v) safe_strcpy(g_config.sendgrid_api_key, v, sizeof(g_config.sendgrid_api_key));
+    if ((v = getenv("SMTP_URL")) && *v) safe_strcpy(g_config.smtp_url, v, sizeof(g_config.smtp_url));
+    if ((v = getenv("SMTP_USER")) && *v) safe_strcpy(g_config.smtp_user, v, sizeof(g_config.smtp_user));
+    if ((v = getenv("SMTP_PASS")) && *v) safe_strcpy(g_config.smtp_pass, v, sizeof(g_config.smtp_pass));
+    if ((v = getenv("EMAIL_FROM")) && *v) {
+        safe_strcpy(g_config.email_from, v, sizeof(g_config.email_from));
+    } else {
+        safe_strcpy(g_config.email_from, "Spice & Zest Bistro <onboarding@resend.dev>", sizeof(g_config.email_from));
+    }
+    if ((v = getenv("PUBLIC_BASE_URL")) && *v) {
+        safe_strcpy(g_config.public_base_url, v, sizeof(g_config.public_base_url));
+    } else if ((v = getenv("RENDER_EXTERNAL_URL")) && *v) {
+        safe_strcpy(g_config.public_base_url, v, sizeof(g_config.public_base_url));
+    }
+    const char *tz_off = getenv("TZ_OFFSET_MINUTES");
+    g_config.tz_offset_min = (tz_off && *tz_off) ? atoi(tz_off) : 330; /* Default IST (+05:30) */
 }
 
 int main(int argc, char **argv) {

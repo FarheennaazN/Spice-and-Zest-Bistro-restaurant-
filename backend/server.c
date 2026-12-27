@@ -240,6 +240,41 @@ static void ev_handler(struct mg_connection *c, int ev, void *ev_data) {
             handle_qr_svg_text(c, hm); return;
         }
 
+        /* NGOs & Leftover Food Donations */
+        if (mg_match(hm->uri, mg_str("/api/admin/ngos"), NULL)) {
+            if (is_method(hm, "GET")) { handle_admin_get_ngos(c, hm); return; }
+            if (is_method(hm, "POST")) { handle_admin_create_ngo(c, hm); return; }
+        }
+        {
+            struct mg_str ngo_caps[2];
+            if (mg_match(hm->uri, mg_str("/api/admin/ngos/*"), ngo_caps)) {
+                long long nid = 0;
+                if (parse_positive_ll(ngo_caps[0].buf, ngo_caps[0].len, &nid) != 0) {
+                    send_error(c, 400, "Invalid NGO ID"); return;
+                }
+                if (is_method(hm, "PUT")) { handle_admin_update_ngo(c, hm, nid); return; }
+                if (is_method(hm, "DELETE")) { handle_admin_delete_ngo(c, hm, nid); return; }
+            }
+        }
+        if (mg_match(hm->uri, mg_str("/api/admin/donations"), NULL)) {
+            if (is_method(hm, "GET")) { handle_admin_get_donations(c, hm); return; }
+            if (is_method(hm, "POST")) { handle_admin_create_donation(c, hm); return; }
+        }
+        {
+            struct mg_str don_caps[2];
+            if (mg_match(hm->uri, mg_str("/api/admin/donations/*/status"), don_caps) && is_method(hm, "PUT")) {
+                long long did = 0;
+                if (parse_positive_ll(don_caps[0].buf, don_caps[0].len, &did) != 0) {
+                    send_error(c, 400, "Invalid donation ID"); return;
+                }
+                handle_admin_update_donation_status(c, hm, did); return;
+            }
+        }
+        if (mg_match(hm->uri, mg_str("/api/donations/claim"), NULL)) {
+            if (is_method(hm, "GET")) { handle_donation_claim_get(c, hm); return; }
+            if (is_method(hm, "POST")) { handle_donation_claim_post(c, hm); return; }
+        }
+
         /* Categories */
         if (mg_match(hm->uri, mg_str("/api/categories"), NULL)) {
             if (is_method(hm, "GET")) { handle_get_categories(c, hm); return; }

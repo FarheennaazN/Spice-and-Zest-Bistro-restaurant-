@@ -19,3 +19,9 @@ services:
         value: /app/data/uploads
       - key: GATEWAY_SECRET
         generateValue: true
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: PUBLIC_BASE_URL
+        value: https://spice-and-zest-bistro-restaurant.onrender.com

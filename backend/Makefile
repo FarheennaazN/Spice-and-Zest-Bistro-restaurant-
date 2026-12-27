@@ -16,7 +16,7 @@ else
 endif
 
 APP_SRCS = main.c server.c database.c crypto_util.c auth.c categories.c \
-           products.c inventory.c cart.c orders.c billing.c payments.c admin.c
+           products.c inventory.c cart.c orders.c billing.c payments.c admin.c donations.c
 APP_OBJS = $(APP_SRCS:.c=.o)
 
 TP_OBJS = third_party/mongoose.o third_party/cJSON.o third_party/qrcodegen.o third_party/sqlite3.o

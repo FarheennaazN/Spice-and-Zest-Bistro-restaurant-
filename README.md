@@ -93,6 +93,7 @@ Open in browser:
 - **Bills**: `GET /api/bills/{order_id}`, `GET /api/bills/{order_id}/pdf`
 - **Payments**: `POST /api/payments/create`, `POST /api/payments/sandbox-gateway-approve`, `POST /api/payments/verify`, `POST /api/payments/confirm-offline`, `GET /api/payments/{order_id}`, `GET /api/payments/qr/{tx_ref}`
 - **Admin Reports**: `GET /api/admin/stats`, `GET /api/admin/reports`, `GET /api/admin/reports?format=csv`
+- **Donate Leftover Food**: `GET/POST /api/admin/ngos`, `PUT/DELETE /api/admin/ngos/{id}`, `GET/POST /api/admin/donations`, `PUT /api/admin/donations/{id}/status`, `GET/POST /api/donations/claim`
 - **WebSocket**: `WS /ws`
 
 ---

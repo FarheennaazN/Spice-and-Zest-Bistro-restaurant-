@@ -5,6 +5,11 @@ const AdminApp = (() => {
   let categories = [];
   let products = [];
   let orders = [];
+  let ngos = [];
+  let donations = [];
+  let donationSummary = null;
+  let donationStatusFilter = '';
+  let pendingDonationPayload = null;
   let orderStatusFilter = '';
   let knownOrderIds = null;
 
@@ -371,6 +376,7 @@ const AdminApp = (() => {
     document.getElementById('restDelivery').value = r.delivery_fee;
     document.getElementById('restOfferTitle').value = r.special_offer_title || '';
     document.getElementById('restOfferCode').value = r.special_offer_code || '';
+    document.getElementById('restOfferDiscountPct').value = r.special_offer_discount_pct != null ? r.special_offer_discount_pct : 10;
     document.getElementById('restIsOpen').checked = Boolean(r.is_open);
   }
 
@@ -480,7 +486,8 @@ const AdminApp = (() => {
             tax_rate: Number(document.getElementById('restTax').value),
             delivery_fee: Number(document.getElementById('restDelivery').value),
             special_offer_title: document.getElementById('restOfferTitle').value.trim(),
-            special_offer_code: document.getElementById('restOfferCode').value.trim(),
+            special_offer_code: document.getElementById('restOfferCode').value.trim().toUpperCase(),
+            special_offer_discount_pct: Number(document.getElementById('restOfferDiscountPct').value || 0),
             is_open: document.getElementById('restIsOpen').checked
           })
         });
@@ -519,6 +526,458 @@ const AdminApp = (() => {
     const printQrBtn = document.getElementById('btnPrintTableQr');
     if (printQrBtn) {
       printQrBtn.addEventListener('click', () => window.print());
+    }
+
+    bindDonationForms();
+  }
+
+  function getTzOffsetMin() {
+    return -new Date().getTimezoneOffset();
+  }
+
+  function formatDatetimeLocalValue(dateObj) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+  }
+
+  function resetDonationDefaults() {
+    const now = new Date();
+    const cooked = new Date(now.getTime() - 20 * 60000);
+    const deadline = new Date(now.getTime() + 120 * 60000);
+    const cookedEl = document.getElementById('donCookedAt');
+    const deadlineEl = document.getElementById('donDeadline');
+    if (cookedEl) cookedEl.value = formatDatetimeLocalValue(cooked);
+    if (deadlineEl) deadlineEl.value = formatDatetimeLocalValue(deadline);
+  }
+
+  function getMatchingOpenVerifiedNgos(maxDistKm) {
+    return ngos
+      .filter(n => n.is_verified && n.is_open_now && Number(n.distance_km) <= maxDistKm)
+      .sort((a, b) => Number(a.distance_km) - Number(b.distance_km));
+  }
+
+  function renderMatchingNgosPreview() {
+    const previewEl = document.getElementById('matchingNgosPreview');
+    const distEl = document.getElementById('donMaxDist');
+    if (!previewEl || !distEl) return;
+
+    const maxDist = Number(distEl.value || 15);
+    const matches = getMatchingOpenVerifiedNgos(maxDist);
+
+    if (matches.length === 0) {
+      previewEl.innerHTML = `
+        <div class="text-danger fw-semibold">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          No verified NGOs within ${API.escapeHtml(maxDist)} km are currently open for pickup.
+        </div>
+        <div class="text-muted mt-1">Add a verified NGO or check pickup hours / radius on the right.</div>
+      `;
+      return;
+    }
+
+    const listHtml = matches.map((n, idx) =>
+      `<span class="badge bg-white text-dark border me-1 mb-1">${idx + 1}. ${API.escapeHtml(n.name)} (${Number(n.distance_km).toFixed(1)} km)</span>`
+    ).join('');
+    previewEl.innerHTML = `
+      <div class="fw-semibold text-success mb-1">
+        <i class="bi bi-check-circle me-1"></i>${matches.length} nearby verified &amp; open NGO${matches.length > 1 ? 's' : ''} will be emailed (nearest first):
+      </div>
+      <div>${listHtml}</div>
+    `;
+  }
+
+  async function loadNgos() {
+    ngos = await API.request(`/api/admin/ngos?tz_offset_min=${encodeURIComponent(getTzOffsetMin())}`);
+    const tbody = document.getElementById('adminNgosBody');
+    const openCountEl = document.getElementById('kpiNgosOpenNow');
+    const openVerifiedCount = ngos.filter(n => n.is_verified && n.is_open_now).length;
+    if (openCountEl) openCountEl.textContent = `${openVerifiedCount} open for pickup now`;
+
+    renderMatchingNgosPreview();
+    if (!tbody) return;
+
+    if (ngos.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center py-4 text-muted">
+            No NGOs or food distributors added yet. Click <strong>"Add NGO / Distributor"</strong> above to add pickup partners.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = ngos.map(n => `
+      <tr>
+        <td>
+          <div class="fw-bold">${API.escapeHtml(n.name)}</div>
+          <div class="d-flex flex-wrap gap-1 mt-1">
+            ${n.is_verified
+              ? '<span class="badge bg-success-subtle text-success border">Verified</span>'
+              : '<span class="badge bg-secondary-subtle text-secondary border">Unverified</span>'}
+          </div>
+        </td>
+        <td class="small">
+          <div class="fw-semibold">${API.escapeHtml(n.contact_person)}</div>
+          <div>${API.escapeHtml(n.phone)}</div>
+          <div class="text-muted">${API.escapeHtml(n.email)}</div>
+        </td>
+        <td class="small">
+          <div class="fw-semibold">${API.escapeHtml(n.area)}</div>
+          <span class="badge bg-light text-dark border">${Number(n.distance_km).toFixed(1)} km</span>
+        </td>
+        <td class="small">
+          <div>${API.escapeHtml(n.pickup_hours)}</div>
+          ${n.is_open_now
+            ? '<span class="badge bg-success">Open Now</span>'
+            : '<span class="badge bg-danger-subtle text-danger">Closed</span>'}
+        </td>
+        <td>
+          <button class="btn btn-sm btn-outline-primary me-1 btn-edit-ngo" data-id="${n.id}" title="Edit"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger btn-del-ngo" data-id="${n.id}" title="Delete"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('.btn-edit-ngo').forEach(b => {
+      b.addEventListener('click', () => openNgoModal(Number(b.dataset.id)));
+    });
+    tbody.querySelectorAll('.btn-del-ngo').forEach(b => {
+      b.addEventListener('click', async () => {
+        if (!confirm('Delete this NGO / food distributor?')) return;
+        try {
+          await API.request(`/api/admin/ngos/${b.dataset.id}`, { method: 'DELETE' });
+          App.showToast('NGO removed', 'info');
+          await Promise.all([loadNgos(), loadDonations()]);
+        } catch (err) {
+          App.showToast(err.message, 'danger');
+        }
+      });
+    });
+  }
+
+  function openNgoModal(ngoId = null) {
+    const form = document.getElementById('ngoForm');
+    if (form) form.reset();
+    const titleEl = document.getElementById('ngoModalTitle');
+    if (ngoId) {
+      const n = ngos.find(x => x.id === ngoId);
+      if (!n) return;
+      titleEl.textContent = 'Edit NGO / Food Distributor';
+      document.getElementById('ngoId').value = n.id;
+      document.getElementById('ngoName').value = n.name;
+      document.getElementById('ngoContact').value = n.contact_person;
+      document.getElementById('ngoPhone').value = n.phone;
+      document.getElementById('ngoEmail').value = n.email;
+      document.getElementById('ngoArea').value = n.area;
+      document.getElementById('ngoDistance').value = n.distance_km;
+      document.getElementById('ngoPickupOpen').value = n.pickup_open_time || '08:00';
+      document.getElementById('ngoPickupClose').value = n.pickup_close_time || '22:00';
+      document.getElementById('ngoVerified').checked = Boolean(n.is_verified);
+    } else {
+      titleEl.textContent = 'Add NGO / Food Distributor';
+      document.getElementById('ngoId').value = '';
+      document.getElementById('ngoPickupOpen').value = '08:00';
+      document.getElementById('ngoPickupClose').value = '23:00';
+      document.getElementById('ngoVerified').checked = true;
+    }
+    new bootstrap.Modal(document.getElementById('ngoModal')).show();
+  }
+
+  async function loadDonations() {
+    const qs = donationStatusFilter ? `?status=${encodeURIComponent(donationStatusFilter)}` : '';
+    const data = await API.request(`/api/admin/donations${qs}`);
+    donationSummary = data.summary || {};
+    donations = data.donations || [];
+
+    const s = donationSummary;
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setTxt('kpiMealsDonated', s.total_meals_donated || 0);
+    setTxt('kpiMealsSub', `${s.active_meals || 0} meals in Sent/Accepted`);
+    setTxt('kpiDonAccepted', s.accepted_count || 0);
+    setTxt('kpiDonSent', `${s.sent_count || 0} awaiting NGO response`);
+    setTxt('kpiDonPickedUp', s.picked_up_count || 0);
+    setTxt('kpiDonExpired', `${s.expired_count || 0} expired`);
+    setTxt('kpiNgosVerified', s.verified_ngos_count || 0);
+    setTxt('historyTotalMealsBadge', s.total_meals_donated || 0);
+
+    const activeCount = (s.sent_count || 0) + (s.accepted_count || 0);
+    const tabBadge = document.getElementById('activeDonationsBadge');
+    if (tabBadge) {
+      if (activeCount > 0) {
+        tabBadge.textContent = String(activeCount);
+        tabBadge.classList.remove('d-none');
+      } else {
+        tabBadge.classList.add('d-none');
+      }
+    }
+
+    const noticeEl = document.getElementById('donationEmailNotice');
+    if (noticeEl) {
+      if (s.email_configured) {
+        noticeEl.className = 'alert alert-success rounded-4 small mb-4';
+        noticeEl.innerHTML = `<i class="bi bi-envelope-check-fill me-2"></i><strong>Live Email Dispatch Active:</strong> Emails are sent securely from the server via <strong>${API.escapeHtml(s.email_provider)}</strong> (API keys remain on the server).`;
+      } else {
+        noticeEl.className = 'alert alert-warning rounded-4 small mb-4';
+        noticeEl.innerHTML = `<i class="bi bi-info-circle-fill me-2"></i><strong>Email Preview Mode:</strong> No server email API key (<code>RESEND_API_KEY</code>, <code>BREVO_API_KEY</code>, <code>SENDGRID_API_KEY</code>, or <code>SMTP_*</code>) is set yet. Alerts still generate real NGO Accept links below so you can test the full workflow.`;
+      }
+      noticeEl.classList.remove('d-none');
+    }
+
+    const tbody = document.getElementById('adminDonationsBody');
+    if (!tbody) return;
+
+    if (donations.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No leftover food donations recorded yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = donations.map(d => {
+      const stBadge = d.status === 'Sent' ? 'warning text-dark'
+                    : d.status === 'Accepted' ? 'primary'
+                    : d.status === 'Picked Up' ? 'success'
+                    : 'secondary';
+      const dietClass = d.diet_type === 'Veg' ? 'veg' : d.diet_type === 'Non-Veg' ? 'nonveg' : '';
+      const dietBadge = d.diet_type === 'Mixed'
+        ? '<span class="badge bg-light text-dark border">Veg &amp; Non-Veg</span>'
+        : `<span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1"><span class="diet-icon ${dietClass}"></span>${API.escapeHtml(d.diet_type)}</span>`;
+
+      const acceptedBlock = d.accepted_ngo_name
+        ? `<div class="p-2 rounded-3 bg-success-subtle border border-success-subtle mb-2 small">
+             <div class="fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>Claimed by ${API.escapeHtml(d.accepted_ngo_name)}</div>
+             ${d.accepted_ngo_contact ? `<div>${API.escapeHtml(d.accepted_ngo_contact)} • ${API.escapeHtml(d.accepted_ngo_phone)}</div>` : ''}
+           </div>`
+        : '';
+
+      const notifRows = (d.notifications || []).map(n => {
+        const rBadge = n.response_status === 'Accepted' ? 'success'
+                     : n.response_status === 'Taken' ? 'secondary'
+                     : n.response_status === 'Expired' ? 'danger'
+                     : 'warning text-dark';
+        const eIcon = n.email_status === 'Sent' ? 'bi-envelope-check text-success'
+                    : n.email_status === 'Simulated' ? 'bi-envelope-dash text-warning'
+                    : 'bi-envelope-x text-danger';
+        const previewLink = (n.accept_url && n.email_status !== 'Sent')
+          ? ` <a href="${API.escapeHtml(n.accept_url)}" target="_blank" class="ms-1 text-brand fw-semibold">Open Link</a>`
+          : '';
+        return `
+          <div class="d-flex justify-content-between align-items-center gap-2 border-bottom py-1 small">
+            <span>
+              <i class="bi ${eIcon} me-1" title="${API.escapeHtml(n.email_status)}: ${API.escapeHtml(n.email_detail)}"></i>
+              <strong>${API.escapeHtml(n.ngo_name)}</strong> (${Number(n.distance_km).toFixed(1)} km)${previewLink}
+            </span>
+            <span class="badge bg-${rBadge}">${API.escapeHtml(n.response_status)}</span>
+          </div>
+        `;
+      }).join('');
+
+      let actionBtns = '';
+      if (d.status === 'Accepted') {
+        actionBtns += `<button class="btn btn-sm btn-success rounded-pill me-1 mb-1 btn-don-status" data-id="${d.id}" data-st="Picked Up"><i class="bi bi-bag-check me-1"></i>Mark Picked Up</button>`;
+        actionBtns += `<button class="btn btn-sm btn-outline-secondary rounded-pill mb-1 btn-don-status" data-id="${d.id}" data-st="Expired">Expire</button>`;
+      } else if (d.status === 'Sent') {
+        actionBtns += `<button class="btn btn-sm btn-outline-secondary rounded-pill mb-1 btn-don-status" data-id="${d.id}" data-st="Expired">Mark Expired</button>`;
+      } else {
+        actionBtns = '<span class="text-muted small">—</span>';
+      }
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold">${API.escapeHtml(d.donation_code)}</div>
+            <small class="text-muted">Sent to ${d.notified_count} NGO${d.notified_count === 1 ? '' : 's'}</small>
+          </td>
+          <td>
+            <div class="fw-semibold">${API.escapeHtml(d.food_items)}</div>
+            <div class="d-flex flex-wrap gap-2 mt-1 align-items-center">
+              ${dietBadge}
+              <span class="badge bg-warning-subtle text-dark border">Feeds ~${d.servings_count} people</span>
+            </div>
+          </td>
+          <td class="small">
+            <div><span class="text-muted">Cooked:</span> ${API.escapeHtml(d.cooked_at)}</div>
+            <div><span class="text-muted">Deadline:</span> <strong>${API.escapeHtml(d.pickup_deadline)}</strong></div>
+          </td>
+          <td><span class="badge bg-${stBadge}">${API.escapeHtml(d.status)}</span></td>
+          <td style="min-width:250px;">
+            ${acceptedBlock}
+            <div>${notifRows}</div>
+          </td>
+          <td>${actionBtns}</td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('.btn-don-status').forEach(b => {
+      b.addEventListener('click', async () => {
+        const nextSt = b.dataset.st;
+        if (nextSt === 'Expired' && !confirm('Mark this donation as Expired?')) return;
+        try {
+          await API.request(`/api/admin/donations/${b.dataset.id}/status`, {
+            method: 'PUT',
+            body: JSON.stringify({ status: nextSt })
+          });
+          App.showToast(`Donation marked as ${nextSt}`);
+          await loadDonations();
+        } catch (err) {
+          App.showToast(err.message, 'danger');
+        }
+      });
+    });
+  }
+
+  function bindDonationForms() {
+    resetDonationDefaults();
+
+    const addNgoBtn = document.getElementById('btnOpenAddNgo');
+    if (addNgoBtn) addNgoBtn.addEventListener('click', () => openNgoModal(null));
+
+    const maxDistInput = document.getElementById('donMaxDist');
+    if (maxDistInput) maxDistInput.addEventListener('input', renderMatchingNgosPreview);
+
+    const statusFilterEl = document.getElementById('donationStatusFilter');
+    if (statusFilterEl) {
+      statusFilterEl.addEventListener('change', (e) => {
+        donationStatusFilter = e.target.value;
+        loadDonations();
+      });
+    }
+
+    const ngoForm = document.getElementById('ngoForm');
+    if (ngoForm) {
+      ngoForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nid = document.getElementById('ngoId').value;
+        const payload = {
+          name: document.getElementById('ngoName').value.trim(),
+          contact_person: document.getElementById('ngoContact').value.trim(),
+          phone: document.getElementById('ngoPhone').value.trim(),
+          email: document.getElementById('ngoEmail').value.trim(),
+          area: document.getElementById('ngoArea').value.trim(),
+          distance_km: Number(document.getElementById('ngoDistance').value),
+          pickup_open_time: document.getElementById('ngoPickupOpen').value,
+          pickup_close_time: document.getElementById('ngoPickupClose').value,
+          is_verified: document.getElementById('ngoVerified').checked,
+          tz_offset_min: getTzOffsetMin()
+        };
+        try {
+          if (nid) {
+            await API.request(`/api/admin/ngos/${nid}`, { method: 'PUT', body: JSON.stringify(payload) });
+            App.showToast('NGO updated!');
+          } else {
+            await API.request('/api/admin/ngos', { method: 'POST', body: JSON.stringify(payload) });
+            App.showToast('NGO added!');
+          }
+          bootstrap.Modal.getInstance(document.getElementById('ngoModal')).hide();
+          await Promise.all([loadNgos(), loadDonations()]);
+        } catch (err) {
+          App.showToast(err.message, 'danger');
+        }
+      });
+    }
+
+    const donForm = document.getElementById('donateFoodForm');
+    if (donForm) {
+      donForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const safetyChecked = document.getElementById('donSafetyCheck').checked;
+        if (!safetyChecked) {
+          App.showToast('Please tick "Food is safe and stored properly" first.', 'danger');
+          return;
+        }
+        const cookedVal = document.getElementById('donCookedAt').value;
+        const deadlineVal = document.getElementById('donDeadline').value;
+        const cookedMs = new Date(cookedVal).getTime();
+        const deadlineMs = new Date(deadlineVal).getTime();
+        if (!Number.isFinite(cookedMs) || !Number.isFinite(deadlineMs)) {
+          App.showToast('Please enter valid cooked time and pickup deadline.', 'danger');
+          return;
+        }
+        if (deadlineMs <= cookedMs) {
+          App.showToast('Pickup deadline must be after the time cooked.', 'danger');
+          return;
+        }
+        if (deadlineMs <= Date.now() + 60000) {
+          App.showToast('Pickup deadline must be in the future.', 'danger');
+          return;
+        }
+
+        const maxDist = Number(document.getElementById('donMaxDist').value || 15);
+        const matches = getMatchingOpenVerifiedNgos(maxDist);
+        if (matches.length === 0) {
+          App.showToast(`No verified NGOs within ${maxDist} km are currently open for pickup.`, 'danger');
+          return;
+        }
+
+        const dietRadio = document.querySelector('input[name="donDietType"]:checked');
+        const dietType = dietRadio ? dietRadio.value : 'Veg';
+        const foodItems = document.getElementById('donFoodItems').value.trim();
+        const servings = Number(document.getElementById('donServings').value);
+
+        pendingDonationPayload = {
+          food_items: foodItems,
+          servings_count: servings,
+          diet_type: dietType,
+          cooked_ts: Math.floor(cookedMs / 1000),
+          deadline_ts: Math.floor(deadlineMs / 1000),
+          max_distance_km: maxDist,
+          safety_confirmed: true,
+          tz_offset_min: getTzOffsetMin()
+        };
+
+        const confirmBody = document.getElementById('confirmDonationBody');
+        confirmBody.innerHTML = `
+          <p class="mb-2">You are about to send a <strong>Donation Pickup Alert</strong> to <strong>${matches.length}</strong> nearby verified NGO${matches.length > 1 ? 's' : ''} (nearest first):</p>
+          <div class="border rounded-3 p-3 bg-light small mb-3">
+            <div><strong>Items:</strong> ${API.escapeHtml(foodItems)}</div>
+            <div><strong>Quantity:</strong> Feeds ~${servings} people (${API.escapeHtml(dietType)})</div>
+            <div><strong>Cooked:</strong> ${API.escapeHtml(new Date(cookedMs).toLocaleString())}</div>
+            <div><strong>Pickup Deadline:</strong> ${API.escapeHtml(new Date(deadlineMs).toLocaleString())}</div>
+            <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle-fill me-1"></i>Food is safe and stored properly</div>
+          </div>
+          <div class="small fw-semibold mb-1">Recipients (nearest first):</div>
+          <ul class="list-group list-group-flush small border rounded-3">
+            ${matches.map((n, i) => `
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>${i + 1}. <strong>${API.escapeHtml(n.name)}</strong> (${API.escapeHtml(n.email)})</span>
+                <span class="badge bg-light text-dark border">${Number(n.distance_km).toFixed(1)} km</span>
+              </li>
+            `).join('')}
+          </ul>
+        `;
+        new bootstrap.Modal(document.getElementById('confirmDonationModal')).show();
+      });
+    }
+
+    const confirmBtn = document.getElementById('btnConfirmSendDonation');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async () => {
+        if (!pendingDonationPayload) return;
+        const origHtml = confirmBtn.innerHTML;
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+        try {
+          const created = await API.request('/api/admin/donations', {
+            method: 'POST',
+            body: JSON.stringify(pendingDonationPayload)
+          });
+          bootstrap.Modal.getInstance(document.getElementById('confirmDonationModal')).hide();
+          document.getElementById('donateFoodForm').reset();
+          document.getElementById('donMaxDist').value = '15';
+          resetDonationDefaults();
+          pendingDonationPayload = null;
+          const modeMsg = created.email_mode === 'live'
+            ? `Donation alert emailed to ${created.emailed_count}/${created.notified_count} NGOs!`
+            : `Donation alert created (${created.notified_count} NGO links ready in preview mode)!`;
+          App.showToast(modeMsg);
+          await loadDonations();
+        } catch (err) {
+          App.showToast(err.message, 'danger');
+        } finally {
+          confirmBtn.disabled = false;
+          confirmBtn.innerHTML = origHtml;
+        }
+      });
     }
   }
 
@@ -584,7 +1043,9 @@ const AdminApp = (() => {
       loadInventory(),
       loadReports(),
       loadRestaurantForm(),
-      initTableQrGenerator()
+      initTableQrGenerator(),
+      loadNgos(),
+      loadDonations()
     ]);
 
     const alertBtn = document.getElementById('btnEnableDesktopAlerts');
@@ -624,12 +1085,15 @@ const AdminApp = (() => {
         loadOrders();
         loadStats();
         loadReports();
+      } else if (msg.event === 'donation_updated') {
+        loadDonations();
       }
     });
 
     setInterval(() => {
       loadOrders();
       loadStats();
+      loadDonations();
     }, 10000);
   }
 

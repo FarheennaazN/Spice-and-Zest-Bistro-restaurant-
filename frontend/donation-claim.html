@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Food Donation Pickup — Spice &amp; Zest Bistro</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-glass">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="/index.html">
+        <img data-rest-logo src="/images/logo.svg" alt="Logo" width="38" height="38" class="rounded-3">
+        <span class="navbar-brand-text fs-5" data-rest-name>Spice &amp; Zest Bistro</span>
+      </a>
+      <span class="badge bg-success-subtle text-success border rounded-pill px-3 py-2">
+        <i class="bi bi-heart-pulse me-1"></i>Leftover Food Rescue
+      </span>
+    </div>
+  </nav>
+
+  <main class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+        <div id="claimLoading" class="card border rounded-4 p-5 text-center shadow-sm">
+          <div class="spinner-border text-brand mx-auto mb-3" role="status"></div>
+          <p class="text-muted mb-0">Loading food donation details...</p>
+        </div>
+
+        <div id="claimError" class="card border rounded-4 p-4 text-center shadow-sm d-none">
+          <i class="bi bi-exclamation-circle display-4 text-danger mb-2"></i>
+          <h4 class="fw-bold">Donation Link Unavailable</h4>
+          <p id="claimErrorText" class="text-muted mb-0"></p>
+        </div>
+
+        <div id="claimCard" class="card border rounded-4 p-4 shadow-sm d-none">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+              <span class="badge bg-light text-dark border mb-1" id="claimCodeBadge">DON-000000</span>
+              <h4 class="fw-bold mb-0" id="claimHeading">Food Donation Pickup</h4>
+              <div class="small text-muted" id="claimNgoGreeting"></div>
+            </div>
+            <span id="claimStatusBadge" class="badge rounded-pill px-3 py-2 fs-6">Sent</span>
+          </div>
+
+          <div id="claimStateBanner" class="alert rounded-4 mb-4"></div>
+
+          <div class="border rounded-4 p-3 bg-light mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-basket2-fill text-brand me-2"></i>Food &amp; Pickup Details</h6>
+            <div class="row g-3 small">
+              <div class="col-12">
+                <div class="text-muted">Food Items</div>
+                <div class="fw-bold fs-6" id="claimFoodItems"></div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted">Quantity</div>
+                <div class="fw-bold" id="claimServings"></div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted">Food Type</div>
+                <div id="claimDiet"></div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted">Time Cooked</div>
+                <div class="fw-semibold" id="claimCookedAt"></div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted">Pickup Deadline</div>
+                <div class="fw-bold text-danger" id="claimDeadline"></div>
+              </div>
+              <div class="col-12 border-top pt-2">
+                <div class="text-muted">Pickup Location</div>
+                <div class="fw-bold" id="claimRestName"></div>
+                <div id="claimRestAddr"></div>
+                <div class="mt-1">
+                  <i class="bi bi-telephone-fill text-brand me-1"></i>
+                  <a id="claimRestPhone" href="#" class="fw-semibold text-decoration-none"></a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="claimActionWrap" class="d-none">
+            <button id="btnAcceptPickup" type="button" class="btn btn-success btn-lg w-100 rounded-pill fw-bold">
+              <i class="bi bi-check-circle-fill me-2"></i>Accept Pickup Now
+            </button>
+            <div class="text-center text-muted small mt-2">First NGO to accept gets this pickup.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    let claimToken = '';
+
+    function renderClaimView(data) {
+      document.getElementById('claimLoading').classList.add('d-none');
+      document.getElementById('claimError').classList.add('d-none');
+      document.getElementById('claimCard').classList.remove('d-none');
+
+      document.getElementById('claimCodeBadge').textContent = data.donation_code || '';
+      document.getElementById('claimNgoGreeting').textContent =
+        `Invitation for ${data.ngo_name} (${Number(data.distance_km || 0).toFixed(1)} km away)`;
+      document.getElementById('claimFoodItems').textContent = data.food_items || '';
+      document.getElementById('claimServings').textContent = `Feeds ~${data.servings_count || 0} people`;
+
+      const dietEl = document.getElementById('claimDiet');
+      if (data.diet_type === 'Mixed') {
+        dietEl.innerHTML = '<span class="badge bg-white text-dark border">Both Veg &amp; Non-Veg</span>';
+      } else {
+        const cls = data.diet_type === 'Veg' ? 'veg' : 'nonveg';
+        dietEl.innerHTML = `<span class="badge bg-white text-dark border d-inline-flex align-items-center gap-1"><span class="diet-icon ${cls}"></span>${API.escapeHtml(data.diet_type)}</span>`;
+      }
+
+      document.getElementById('claimCookedAt').textContent = data.cooked_at || '';
+      document.getElementById('claimDeadline').textContent = data.pickup_deadline || '';
+
+      const rest = data.restaurant || {};
+      document.getElementById('claimRestName').textContent = rest.name || 'Spice & Zest Bistro';
+      document.getElementById('claimRestAddr').textContent = rest.address || '';
+      const phoneEl = document.getElementById('claimRestPhone');
+      phoneEl.textContent = rest.phone || '';
+      phoneEl.href = rest.phone ? `tel:${rest.phone.replace(/\s+/g, '')}` : '#';
+
+      const statusBadge = document.getElementById('claimStatusBadge');
+      const banner = document.getElementById('claimStateBanner');
+      const actionWrap = document.getElementById('claimActionWrap');
+
+      statusBadge.textContent = data.status || 'Sent';
+      actionWrap.classList.add('d-none');
+
+      if (data.claim_state === 'available') {
+        statusBadge.className = 'badge bg-warning text-dark rounded-pill px-3 py-2';
+        banner.className = 'alert alert-success rounded-4 mb-4';
+        banner.innerHTML = `<strong><i class="bi bi-lightning-charge-fill me-1"></i>Available for Pickup!</strong> Click below to reserve this food donation for <strong>${API.escapeHtml(data.ngo_name)}</strong>.`;
+        actionWrap.classList.remove('d-none');
+      } else if (data.claim_state === 'accepted_by_you') {
+        statusBadge.className = 'badge bg-primary rounded-pill px-3 py-2';
+        banner.className = 'alert alert-success rounded-4 mb-4';
+        banner.innerHTML = `<strong><i class="bi bi-check-circle-fill me-1"></i>Pickup Confirmed!</strong> This donation is reserved for <strong>${API.escapeHtml(data.ngo_name)}</strong>. Please collect before the pickup deadline.`;
+      } else if (data.claim_state === 'picked_up_by_you') {
+        statusBadge.className = 'badge bg-success rounded-pill px-3 py-2';
+        banner.className = 'alert alert-success rounded-4 mb-4';
+        banner.innerHTML = `<strong><i class="bi bi-bag-check-fill me-1"></i>Picked Up!</strong> Thank you for collecting and distributing this meal batch.`;
+      } else if (data.claim_state === 'taken') {
+        statusBadge.className = 'badge bg-secondary rounded-pill px-3 py-2';
+        banner.className = 'alert alert-warning rounded-4 mb-4';
+        banner.innerHTML = `<strong><i class="bi bi-lock-fill me-1"></i>Already Taken!</strong> Another partner NGO accepted this pickup first. Thank you for responding so quickly!`;
+      } else {
+        statusBadge.className = 'badge bg-danger rounded-pill px-3 py-2';
+        banner.className = 'alert alert-danger rounded-4 mb-4';
+        banner.innerHTML = `<strong><i class="bi bi-clock-history me-1"></i>Pickup Expired!</strong> The pickup deadline for this donation has passed.`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await App.initCommon();
+      const params = new URLSearchParams(window.location.search);
+      claimToken = params.get('token') || '';
+      if (!claimToken) {
+        document.getElementById('claimLoading').classList.add('d-none');
+        document.getElementById('claimError').classList.remove('d-none');
+        document.getElementById('claimErrorText').textContent = 'Missing donation token in link.';
+        return;
+      }
+
+      try {
+        const data = await API.request(`/api/donations/claim?token=${encodeURIComponent(claimToken)}`);
+        renderClaimView(data);
+      } catch (err) {
+        document.getElementById('claimLoading').classList.add('d-none');
+        document.getElementById('claimError').classList.remove('d-none');
+        document.getElementById('claimErrorText').textContent = err.message;
+      }
+
+      document.getElementById('btnAcceptPickup').addEventListener('click', async () => {
+        const btn = document.getElementById('btnAcceptPickup');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Confirming...';
+        try {
+          const data = await API.request('/api/donations/claim', {
+            method: 'POST',
+            body: JSON.stringify({ token: claimToken })
+          });
+          renderClaimView(data);
+          if (data.claimed_now) {
+            App.showToast('Pickup confirmed! Please arrive before the deadline.');
+          } else {
+            App.showToast('This pickup was already claimed or expired.', 'warning');
+          }
+        } catch (err) {
+          App.showToast(err.message, 'danger');
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>Accept Pickup Now';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
